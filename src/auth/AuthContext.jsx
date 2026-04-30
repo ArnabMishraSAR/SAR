@@ -1,12 +1,20 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { authApi } from "../api/auth";
 import { tokenStore } from "../api/client";
+import { registerForPushNotifications, unregisterPushToken } from "../notifications";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const pushTokenRef = useRef(null);
+
+  const tryRegisterPush = useCallback(async () => {
+    if (pushTokenRef.current) return;
+    const t = await registerForPushNotifications();
+    if (t) pushTokenRef.current = t;
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -17,13 +25,14 @@ export const AuthProvider = ({ children }) => {
       }
       const data = await authApi.verify();
       setUser(data.user);
+      tryRegisterPush();
     } catch (e) {
       await tokenStore.clear();
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tryRegisterPush]);
 
   useEffect(() => {
     refresh();
@@ -33,10 +42,15 @@ export const AuthProvider = ({ children }) => {
     const data = await authApi.login(email, password);
     await tokenStore.set(data.token);
     setUser(data.user);
+    tryRegisterPush();
     return data.user;
   };
 
   const logout = async () => {
+    if (pushTokenRef.current) {
+      await unregisterPushToken(pushTokenRef.current);
+      pushTokenRef.current = null;
+    }
     await tokenStore.clear();
     setUser(null);
   };

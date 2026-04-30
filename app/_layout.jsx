@@ -1,9 +1,11 @@
 import "../global.css";
-import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Stack, router } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import * as Notifications from "expo-notifications";
 import { AuthProvider } from "../src/auth/AuthContext";
 
 const queryClient = new QueryClient({
@@ -16,7 +18,31 @@ const queryClient = new QueryClient({
   },
 });
 
+const handleNotificationData = (data) => {
+  if (!data) return;
+  // Future: deep-link by data.kind. For the smoke test we just open the dashboard.
+  if (data.kind === "inquiry" && data.inquiryId) {
+    router.push(`/(tabs)/inquiries/${data.inquiryId}`);
+  }
+};
+
 export default function RootLayout() {
+  useEffect(() => {
+    // Cold start: app opened by tapping a notification.
+    Notifications.getLastNotificationResponseAsync().then((res) => {
+      if (res?.notification?.request?.content?.data) {
+        handleNotificationData(res.notification.request.content.data);
+      }
+    });
+
+    // Warm taps while app is running/backgrounded.
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      handleNotificationData(res?.notification?.request?.content?.data);
+    });
+
+    return () => sub.remove();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

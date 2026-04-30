@@ -12,4 +12,16 @@ export const authApi = {
       .then((r) => r.data),
 
   logout: () => apiClient.post("/api/auth/logout").then((r) => r.data),
+
+  registerPushToken: (token, platform, deviceName) =>
+    apiClient
+      .post("/api/auth/register-push-token", { token, platform, deviceName })
+      .then((r) => r.data),
+
+  unregisterPushToken: (token) =>
+    apiClient
+      .delete("/api/auth/register-push-token", { data: { token } })
+      .then((r) => r.data),
+
+  sendTestPush: () => apiClient.post("/api/auth/test-push").then((r) => r.data),
 };

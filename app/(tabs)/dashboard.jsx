@@ -14,11 +14,13 @@ import {
   KeyRound,
   User,
   ChevronRight,
+  Bell,
 } from "lucide-react-native";
 import { useAuth } from "../../src/auth/AuthContext";
 import { isAdmin, isCSR, isMember, hasPermission } from "../../src/auth/permissions";
 import { inquiriesApi } from "../../src/api/inquiries";
 import { teamApi } from "../../src/api/team";
+import { authApi } from "../../src/api/auth";
 import { Header } from "../../src/components/Header";
 import { StatCard } from "../../src/components/StatCard";
 
@@ -27,6 +29,29 @@ export default function Dashboard() {
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [sendingTestPush, setSendingTestPush] = useState(false);
+
+  const handleTestPush = async () => {
+    setSendingTestPush(true);
+    try {
+      const res = await authApi.sendTestPush();
+      if (res?.sent === 0) {
+        Alert.alert(
+          "No devices",
+          "Server reports no push tokens registered for this account. Make sure you allowed notifications when prompted, then sign out and back in."
+        );
+      } else {
+        Alert.alert(
+          "Sent",
+          `Test push dispatched to ${res?.sent || 0} device(s). The notification should arrive in 1-3 seconds.`
+        );
+      }
+    } catch (e) {
+      Alert.alert("Failed", e?.response?.data?.message || "Could not send test push");
+    } finally {
+      setSendingTestPush(false);
+    }
+  };
 
   const fetchStats = useCallback(async () => {
     try {
@@ -219,6 +244,27 @@ export default function Dashboard() {
             </View>
           </>
         )}
+
+        <View className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+          <View className="flex-row items-center mb-2">
+            <Bell size={16} color="#2563eb" />
+            <Text className="ml-2 text-base font-bold text-gray-900">Push Notifications</Text>
+          </View>
+          <Text className="text-xs text-gray-500 mb-3">
+            Tap below to send a test notification to this device. The first time you tap it, Android may ask for permission to show notifications — accept it.
+          </Text>
+          <Pressable
+            onPress={handleTestPush}
+            disabled={sendingTestPush}
+            className={`rounded-lg py-3 items-center ${
+              sendingTestPush ? "bg-gray-300" : "bg-primary-600 active:bg-primary-700"
+            }`}
+          >
+            <Text className="text-white font-semibold">
+              {sendingTestPush ? "Sending..." : "Send Test Notification"}
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
