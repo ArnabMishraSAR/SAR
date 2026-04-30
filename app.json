@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "SAR Mobile",
+    "slug": "sar-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sarmobile",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sarvspl.sarmobile"
+    },
+    "android": {
+      "package": "com.sarvspl.sarmobile",
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SAR Mobile to access your photos to upload member images."
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "apiBaseUrlDev": "http://192.168.1.10:3000",
+      "apiBaseUrlProd": "https://your-production-domain.example.com",
+      "router": {},
+      "eas": {
+        "projectId": "71142d77-973d-4c2e-bfca-c061b4358154"
+      }
+    },
+    "owner": "arnabmishra"
+  }
+}

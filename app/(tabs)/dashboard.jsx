@@ -1,0 +1,225 @@
+import { useEffect, useState, useCallback } from "react";
+import { View, Text, ScrollView, Pressable, RefreshControl, Alert } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import {
+  FileText,
+  Briefcase,
+  MessageSquare,
+  TrendingUp,
+  Users,
+  HardHat,
+  Check,
+  LogOut,
+  KeyRound,
+  User,
+  ChevronRight,
+} from "lucide-react-native";
+import { useAuth } from "../../src/auth/AuthContext";
+import { isAdmin, isCSR, isMember, hasPermission } from "../../src/auth/permissions";
+import { inquiriesApi } from "../../src/api/inquiries";
+import { teamApi } from "../../src/api/team";
+import { Header } from "../../src/components/Header";
+import { StatCard } from "../../src/components/StatCard";
+
+export default function Dashboard() {
+  const { user, logout } = useAuth();
+  const [stats, setStats] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      if (isAdmin(user)) {
+        const [inq, team] = await Promise.all([
+          inquiriesApi.list("all"),
+          teamApi.list("all"),
+        ]);
+        const inquiries = inq.inquiries || [];
+        setStats({
+          inquiries: inq.pagination?.total || inquiries.length,
+          newInquiries: inquiries.filter((i) => i.status === "new").length,
+          teamMembers: team.data?.length || 0,
+          won: inquiries.filter((i) => i.status === "won").length,
+          inProgress: inquiries.filter((i) =>
+            ["contacted", "qualified", "proposal-sent", "in-progress", "invoice-sent"].includes(i.status)
+          ).length,
+        });
+      } else if (isCSR(user)) {
+        const inq = await inquiriesApi.list("all");
+        const inquiries = inq.inquiries || [];
+        setStats({
+          total: inquiries.length,
+          new: inquiries.filter((i) => i.status === "new").length,
+          inProgress: inquiries.filter((i) => i.status === "in-progress").length,
+          resolved: inquiries.filter((i) => i.status === "won").length,
+        });
+      } else {
+        setStats({});
+      }
+    } catch (e) {
+      console.warn("Stats fetch failed", e?.message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) fetchStats();
+  }, [user, fetchStats]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchStats();
+  };
+
+  const handleLogout = () => {
+    Alert.alert("Sign Out", "Are you sure you want to sign out?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign Out",
+        style: "destructive",
+        onPress: async () => {
+          await logout();
+          router.replace("/login");
+        },
+      },
+    ]);
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-gray-50" edges={["top"]}>
+      <Header
+        title={isAdmin(user) ? "Dashboard" : isCSR(user) ? "CSR Dashboard" : "Dashboard"}
+        subtitle={`Welcome, ${user?.email || ""}`}
+        right={
+          <View className="flex-row gap-2">
+            <Pressable
+              onPress={() => router.push("/change-password")}
+              className="p-2 rounded-lg bg-gray-100"
+            >
+              <KeyRound size={18} color="#374151" />
+            </Pressable>
+            <Pressable onPress={handleLogout} className="p-2 rounded-lg bg-red-50">
+              <LogOut size={18} color="#dc2626" />
+            </Pressable>
+          </View>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={{ padding: 16, gap: 16 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {isAdmin(user) ? (
+          <>
+            <View className="flex-row flex-wrap gap-3">
+              <StatCard label="Total Inquiries" value={stats.inquiries || 0} icon={MessageSquare} bg="bg-purple-100" color="#9333ea" />
+              <StatCard label="New Inquiries" value={stats.newInquiries || 0} icon={TrendingUp} bg="bg-red-100" color="#dc2626" />
+              <StatCard label="In Progress" value={stats.inProgress || 0} icon={HardHat} bg="bg-yellow-100" color="#ca8a04" />
+              <StatCard label="Won" value={stats.won || 0} icon={Check} bg="bg-green-100" color="#16a34a" />
+              <StatCard label="Team Members" value={stats.teamMembers || 0} icon={Users} bg="bg-indigo-100" color="#4f46e5" />
+            </View>
+
+            <View className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+              <Text className="text-base font-bold text-gray-900 mb-3">Quick Actions</Text>
+              <View className="gap-2">
+                <Pressable
+                  onPress={() => router.push("/(tabs)/inquiries")}
+                  className="bg-purple-600 active:bg-purple-700 rounded-lg py-3 items-center"
+                >
+                  <Text className="text-white font-semibold">View Inquiries</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push("/(tabs)/members")}
+                  className="bg-indigo-600 active:bg-indigo-700 rounded-lg py-3 items-center"
+                >
+                  <Text className="text-white font-semibold">Manage Team</Text>
+                </Pressable>
+              </View>
+            </View>
+          </>
+        ) : isCSR(user) ? (
+          <>
+            <View className="flex-row flex-wrap gap-3">
+              <StatCard label="Total Assigned" value={stats.total || 0} icon={MessageSquare} bg="bg-blue-100" color="#2563eb" />
+              <StatCard label="New Leads" value={stats.new || 0} icon={TrendingUp} bg="bg-red-100" color="#dc2626" />
+              <StatCard label="In Progress" value={stats.inProgress || 0} icon={HardHat} bg="bg-orange-100" color="#ea580c" />
+              <StatCard label="Won" value={stats.resolved || 0} icon={Users} bg="bg-green-100" color="#16a34a" />
+            </View>
+
+            <View className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+              <Text className="text-base font-bold text-gray-900 mb-3">Quick Actions</Text>
+              <Pressable
+                onPress={() => router.push("/(tabs)/inquiries")}
+                className="bg-primary-600 active:bg-primary-700 rounded-lg py-3 items-center"
+              >
+                <Text className="text-white font-semibold">View My Inquiries</Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <>
+            <View className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+              <Text className="text-base font-bold text-gray-900 mb-2">Welcome</Text>
+              <Text className="text-sm text-gray-600">
+                Tap a card below to jump to a section, or use the tabs at the bottom.
+              </Text>
+            </View>
+
+            <View className="gap-3">
+              {isMember(user) ? (
+                <Pressable
+                  onPress={() => router.push("/(tabs)/profile")}
+                  className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex-row items-center"
+                >
+                  <View className="bg-primary-100 p-3 rounded-lg mr-3">
+                    <User size={20} color="#2563eb" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-gray-900">My Profile</Text>
+                    <Text className="text-xs text-gray-500 mt-0.5">View your details, QR code, and permissions</Text>
+                  </View>
+                  <ChevronRight size={18} color="#9ca3af" />
+                </Pressable>
+              ) : null}
+
+              {hasPermission(user, "Inquiries") ? (
+                <Pressable
+                  onPress={() => router.push("/(tabs)/inquiries")}
+                  className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex-row items-center"
+                >
+                  <View className="bg-purple-100 p-3 rounded-lg mr-3">
+                    <MessageSquare size={20} color="#9333ea" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-gray-900">Inquiries</Text>
+                    <Text className="text-xs text-gray-500 mt-0.5">Manage customer inquiries and leads</Text>
+                  </View>
+                  <ChevronRight size={18} color="#9ca3af" />
+                </Pressable>
+              ) : null}
+
+              {hasPermission(user, "Team") ? (
+                <Pressable
+                  onPress={() => router.push("/(tabs)/members")}
+                  className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex-row items-center"
+                >
+                  <View className="bg-indigo-100 p-3 rounded-lg mr-3">
+                    <Users size={20} color="#4f46e5" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-gray-900">Team Members</Text>
+                    <Text className="text-xs text-gray-500 mt-0.5">View and manage team members</Text>
+                  </View>
+                  <ChevronRight size={18} color="#9ca3af" />
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
