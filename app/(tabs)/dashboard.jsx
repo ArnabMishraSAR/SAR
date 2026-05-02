@@ -39,7 +39,11 @@ export default function Dashboard() {
       if (res.ok) {
         Alert.alert(
           "Device registered",
-          `Push token saved on the server.\n\n${res.token?.slice(0, 28)}...`
+          `Token (long-press OK to copy):\n\n${res.token}`,
+          [
+            { text: "Copy token", onPress: () => res.token && require("react-native").Clipboard?.setString?.(res.token) },
+            { text: "OK" },
+          ]
         );
       } else {
         Alert.alert(

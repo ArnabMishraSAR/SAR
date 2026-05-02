@@ -20,9 +20,12 @@ const queryClient = new QueryClient({
 
 const handleNotificationData = (data) => {
   if (!data) return;
-  // Future: deep-link by data.kind. For the smoke test we just open the dashboard.
   if (data.kind === "inquiry" && data.inquiryId) {
     router.push(`/(tabs)/inquiries/${data.inquiryId}`);
+  } else if (data.kind === "inquiries") {
+    router.push("/(tabs)/inquiries");
+  } else if (data.kind === "profile") {
+    router.push("/(tabs)/profile");
   }
 };
 
