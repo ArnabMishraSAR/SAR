@@ -2,7 +2,7 @@
   "expo": {
     "name": "SAR Mobile",
     "slug": "sar-mobile",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "scheme": "sarmobile",
     "userInterfaceStyle": "light",
@@ -14,6 +14,7 @@
     "android": {
       "package": "com.sarvspl.sarmobile",
       "softwareKeyboardLayoutMode": "resize",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff"
       },

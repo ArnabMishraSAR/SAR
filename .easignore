@@ -1,0 +1,27 @@
+# Used by EAS Build INSTEAD OF .gitignore.
+# We exclude everything .gitignore does, EXCEPT google-services.json,
+# because that file must be uploaded to the build server.
+# The FCM service-account JSON is NOT needed at build time
+# (it's stored in EAS credentials, accessed at push-send time only).
+
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+.env
+.env.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+expo-env.d.ts
+
+# Keep Firebase Admin SDK service-account key OUT of build artifacts
+*-firebase-adminsdk-*.json
+fcm-service-account.json
+
+# google-services.json is intentionally NOT excluded — needed by Android build

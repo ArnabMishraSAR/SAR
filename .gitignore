@@ -13,3 +13,8 @@ web-build/
 *.mobileprovision
 *.orig.*
 expo-env.d.ts
+
+# Firebase secrets — NEVER commit these
+google-services.json
+*-firebase-adminsdk-*.json
+fcm-service-account.json
