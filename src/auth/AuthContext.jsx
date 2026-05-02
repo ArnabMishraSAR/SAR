@@ -11,9 +11,10 @@ export const AuthProvider = ({ children }) => {
   const pushTokenRef = useRef(null);
 
   const tryRegisterPush = useCallback(async () => {
-    if (pushTokenRef.current) return;
-    const t = await registerForPushNotifications();
-    if (t) pushTokenRef.current = t;
+    if (pushTokenRef.current) return { ok: true, token: pushTokenRef.current };
+    const result = await registerForPushNotifications();
+    if (result.ok) pushTokenRef.current = result.token;
+    return result;
   }, []);
 
   const refresh = useCallback(async () => {
@@ -56,7 +57,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, setUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, logout, refresh, setUser, tryRegisterPush }}
+    >
       {children}
     </AuthContext.Provider>
   );

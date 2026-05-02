@@ -25,48 +25,81 @@ export async function ensureAndroidChannel() {
   });
 }
 
-// Asks for permission, fetches the ExpoPushToken, and POSTs it to the backend.
-// Returns the token string on success, null on failure (e.g. denied, simulator).
+// Returns { ok: true, token } or { ok: false, reason, detail } so the UI can
+// tell the user exactly why registration failed.
 export async function registerForPushNotifications() {
   if (!Device.isDevice) {
-    console.warn("[push] Not a physical device; skipping registration");
-    return null;
-  }
-
-  await ensureAndroidChannel();
-
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let finalStatus = existing;
-  if (existing !== "granted") {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== "granted") {
-    console.warn("[push] Permission not granted");
-    return null;
+    return { ok: false, reason: "not_device", detail: "Push only works on real devices, not simulators." };
   }
 
   try {
-    const projectId =
-      Constants?.expoConfig?.extra?.eas?.projectId ||
-      Constants?.easConfig?.projectId;
-    if (!projectId) {
-      console.warn("[push] Missing EAS projectId; cannot get push token");
-      return null;
-    }
-    const tokenResp = await Notifications.getExpoPushTokenAsync({ projectId });
-    const token = tokenResp.data;
-    if (!token) return null;
+    await ensureAndroidChannel();
+  } catch (e) {
+    return { ok: false, reason: "channel_error", detail: e?.message };
+  }
 
+  let finalStatus;
+  try {
+    const { status: existing } = await Notifications.getPermissionsAsync();
+    finalStatus = existing;
+    if (existing !== "granted") {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+  } catch (e) {
+    return { ok: false, reason: "permission_error", detail: e?.message };
+  }
+  if (finalStatus !== "granted") {
+    return {
+      ok: false,
+      reason: "permission_denied",
+      detail:
+        "You denied notification permission. Open Android Settings → Apps → SAR Mobile → Notifications and turn it on.",
+    };
+  }
+
+  const projectId =
+    Constants?.expoConfig?.extra?.eas?.projectId ||
+    Constants?.easConfig?.projectId;
+  if (!projectId) {
+    return {
+      ok: false,
+      reason: "missing_project_id",
+      detail: "EAS projectId not found in app config. Rebuild after running 'eas init'.",
+    };
+  }
+
+  let token;
+  try {
+    const tokenResp = await Notifications.getExpoPushTokenAsync({ projectId });
+    token = tokenResp?.data;
+    if (!token) {
+      return { ok: false, reason: "no_token", detail: "Expo returned an empty token." };
+    }
+  } catch (e) {
+    return {
+      ok: false,
+      reason: "token_fetch_failed",
+      detail: e?.message || "getExpoPushTokenAsync threw an error.",
+    };
+  }
+
+  try {
     await authApi.registerPushToken(
       token,
       Platform.OS,
       Device.deviceName || `${Device.brand || ""} ${Device.modelName || ""}`.trim()
     );
-    return token;
+    return { ok: true, token };
   } catch (e) {
-    console.warn("[push] Registration failed:", e?.message);
-    return null;
+    const status = e?.response?.status;
+    const msg = e?.response?.data?.message || e?.message;
+    return {
+      ok: false,
+      reason: "backend_error",
+      detail: `Backend rejected the token (${status || "no status"}): ${msg}`,
+      token,
+    };
   }
 }
 

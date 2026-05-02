@@ -25,29 +25,63 @@ import { Header } from "../../src/components/Header";
 import { StatCard } from "../../src/components/StatCard";
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, tryRegisterPush } = useAuth();
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sendingTestPush, setSendingTestPush] = useState(false);
+  const [registering, setRegistering] = useState(false);
+
+  const handleRegister = async () => {
+    setRegistering(true);
+    try {
+      const res = await tryRegisterPush();
+      if (res.ok) {
+        Alert.alert(
+          "Device registered",
+          `Push token saved on the server.\n\n${res.token?.slice(0, 28)}...`
+        );
+      } else {
+        Alert.alert(
+          `Registration failed: ${res.reason}`,
+          res.detail || "Unknown error. Check server logs."
+        );
+      }
+    } finally {
+      setRegistering(false);
+    }
+  };
 
   const handleTestPush = async () => {
     setSendingTestPush(true);
     try {
+      // First make sure the device is registered. If a previous attempt
+      // failed silently, this surfaces the precise reason instead of "No devices".
+      const reg = await tryRegisterPush();
+      if (!reg.ok) {
+        Alert.alert(
+          `Registration failed: ${reg.reason}`,
+          reg.detail || "Could not register this device with the backend."
+        );
+        return;
+      }
+
       const res = await authApi.sendTestPush();
       if (res?.sent === 0) {
         Alert.alert(
           "No devices",
-          "Server reports no push tokens registered for this account. Make sure you allowed notifications when prompted, then sign out and back in."
+          "Token was registered but the server still reports zero devices. The push_tokens table may not exist on production — run the CREATE TABLE SQL."
         );
       } else {
         Alert.alert(
           "Sent",
-          `Test push dispatched to ${res?.sent || 0} device(s). The notification should arrive in 1-3 seconds.`
+          `Dispatched to ${res?.sent || 0} device(s). The notification should arrive in 1-3 seconds.${
+            res?.errors?.length ? `\n\nErrors: ${JSON.stringify(res.errors)}` : ""
+          }`
         );
       }
     } catch (e) {
-      Alert.alert("Failed", e?.response?.data?.message || "Could not send test push");
+      Alert.alert("Failed", e?.response?.data?.message || e?.message || "Could not send test push");
     } finally {
       setSendingTestPush(false);
     }
@@ -251,19 +285,32 @@ export default function Dashboard() {
             <Text className="ml-2 text-base font-bold text-gray-900">Push Notifications</Text>
           </View>
           <Text className="text-xs text-gray-500 mb-3">
-            Tap below to send a test notification to this device. The first time you tap it, Android may ask for permission to show notifications — accept it.
+            Tap "Register" first to grant notification permission and save this device's token. Then tap "Send Test" — your phone should receive a push within seconds.
           </Text>
-          <Pressable
-            onPress={handleTestPush}
-            disabled={sendingTestPush}
-            className={`rounded-lg py-3 items-center ${
-              sendingTestPush ? "bg-gray-300" : "bg-primary-600 active:bg-primary-700"
-            }`}
-          >
-            <Text className="text-white font-semibold">
-              {sendingTestPush ? "Sending..." : "Send Test Notification"}
-            </Text>
-          </Pressable>
+          <View className="gap-2">
+            <Pressable
+              onPress={handleRegister}
+              disabled={registering}
+              className={`rounded-lg py-3 items-center ${
+                registering ? "bg-gray-300" : "bg-indigo-600 active:bg-indigo-700"
+              }`}
+            >
+              <Text className="text-white font-semibold">
+                {registering ? "Registering..." : "Register This Device"}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={handleTestPush}
+              disabled={sendingTestPush}
+              className={`rounded-lg py-3 items-center ${
+                sendingTestPush ? "bg-gray-300" : "bg-primary-600 active:bg-primary-700"
+              }`}
+            >
+              <Text className="text-white font-semibold">
+                {sendingTestPush ? "Sending..." : "Send Test Notification"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
