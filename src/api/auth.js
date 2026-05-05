@@ -2,7 +2,9 @@ import { apiClient } from "./client";
 
 export const authApi = {
   login: (email, password) =>
-    apiClient.post("/api/auth/login", { email, password }).then((r) => r.data),
+    apiClient
+      .post("/api/auth/login", { email, password, client: "mobile" })
+      .then((r) => r.data),
 
   verify: () => apiClient.get("/api/auth/verify").then((r) => r.data),
 
