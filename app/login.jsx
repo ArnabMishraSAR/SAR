@@ -36,8 +36,19 @@ export default function Login() {
     setSubmitting(true);
     setError("");
     try {
-      const u = await login(email.trim(), password);
-      router.replace(landingRouteFor(u));
+      const result = await login(email.trim(), password);
+      if (result?.otpRequired) {
+        router.replace({
+          pathname: "/verify-otp",
+          params: {
+            sessionId: result.sessionId,
+            email: result.email,
+            ttlMs: String(result.ttlMs || ""),
+          },
+        });
+        return;
+      }
+      router.replace(landingRouteFor(result.user));
     } catch (e) {
       const msg = e?.response?.data?.message || "Login failed. Check credentials and API URL.";
       setError(msg);

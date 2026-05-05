@@ -41,6 +41,23 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const data = await authApi.login(email, password);
+    if (data.otpRequired) {
+      return {
+        otpRequired: true,
+        sessionId: data.sessionId,
+        email: data.email,
+        ttlMs: data.ttlMs,
+        maxAttempts: data.maxAttempts,
+      };
+    }
+    await tokenStore.set(data.token);
+    setUser(data.user);
+    tryRegisterPush();
+    return { user: data.user };
+  };
+
+  const completeOtpLogin = async (sessionId, otp) => {
+    const data = await authApi.verifyOtp(sessionId, otp);
     await tokenStore.set(data.token);
     setUser(data.user);
     tryRegisterPush();
@@ -58,7 +75,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, refresh, setUser, tryRegisterPush }}
+      value={{ user, loading, login, completeOtpLogin, logout, refresh, setUser, tryRegisterPush }}
     >
       {children}
     </AuthContext.Provider>

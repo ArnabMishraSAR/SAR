@@ -6,6 +6,11 @@ export const authApi = {
       .post("/api/auth/login", { email, password, client: "mobile" })
       .then((r) => r.data),
 
+  verifyOtp: (sessionId, otp) =>
+    apiClient
+      .post("/api/auth/verify-otp", { sessionId, otp })
+      .then((r) => r.data),
+
   verify: () => apiClient.get("/api/auth/verify").then((r) => r.data),
 
   changePassword: (currentPassword, newPassword) =>
