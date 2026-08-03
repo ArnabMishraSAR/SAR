@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as Notifications from "expo-notifications";
 import { AuthProvider } from "../src/auth/AuthContext";
+import { ensureAndroidChannel } from "../src/notifications";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,6 +32,11 @@ const handleNotificationData = (data) => {
 
 export default function RootLayout() {
   useEffect(() => {
+    // Ensure the Android notification channel exists at every cold start.
+    // Without this, FCM-delivered pushes with channelId 'default' may be dropped
+    // when the app process isn't running yet.
+    ensureAndroidChannel().catch(() => {});
+
     // Cold start: app opened by tapping a notification.
     Notifications.getLastNotificationResponseAsync().then((res) => {
       if (res?.notification?.request?.content?.data) {
